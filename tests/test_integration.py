@@ -508,7 +508,31 @@ def test_export_no_push_skips_push(distgit, upstream, env):
     assert 'test-no-push' in tags
 
 
-def test_export_no_push_skips_existing_tag_instead_of_moving_it(distgit, upstream, env):
+def test_export_no_push_existing_tag_matching_tree_is_ok(distgit, upstream, env):
+    # numbered mode, with a trailing patch that needs a number amended in,
+    # so the rebuilt commit gets a new commit ID on every run
+    build_patch_files(upstream, distgit, env, [
+        ('00001: Existing numbered patch', '00001-existing-numbered.patch'),
+        ('Add a new thing', 'something.patch'),
+    ])
+    write_spec(distgit, existing=(
+        'Patch1: 00001-existing-numbered.patch\n'
+        'Patch666: something.patch\n'
+    ))
+    commit_spec(distgit, env)
+    result1 = run_exportpatches(distgit, upstream, env, '--tag', 'test-same')
+    assert result1.returncode == 0, result1.stderr
+    tag_commit_1 = git(['rev-list', '-n', '1', 'test-same'], upstream, env).stdout.strip()
+
+    result2 = run_exportpatches(distgit, upstream, env, '--tag', 'test-same')
+
+    assert result2.returncode == 0, result2.stderr
+    assert 'matches the rebuilt branch' in result2.stdout.lower()
+    tag_commit_2 = git(['rev-list', '-n', '1', 'test-same'], upstream, env).stdout.strip()
+    assert tag_commit_2 == tag_commit_1
+
+
+def test_export_no_push_existing_tag_mismatch_errors(distgit, upstream, env):
     build_patch_files(upstream, distgit, env, [
         ('Add a numberless feature flag', 'add-a-numberless-feature-flag.patch'),
         ('Fix a numberless bug', 'fix-a-numberless-bug.patch'),
@@ -527,8 +551,9 @@ def test_export_no_push_skips_existing_tag_instead_of_moving_it(distgit, upstrea
     commit_spec(distgit, env, 'two patches')
     result2 = run_exportpatches(distgit, upstream, env, '--tag', 'test-no-move')
 
-    assert result2.returncode == 0, result2.stderr
-    assert 'skipping tag creation' in result2.stdout.lower()
+    assert result2.returncode != 0
+    assert 'does not match' in result2.stdout.lower()
+    # the existing tag is never moved
     tag_commit_2 = git(['rev-list', '-n', '1', 'test-no-move'], upstream, env).stdout.strip()
     assert tag_commit_2 == tag_commit_1
     # the branch itself did move forward to include the second patch

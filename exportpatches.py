@@ -438,8 +438,28 @@ def main(spec, repo, base, branch, python_version, release, tag, mode_option,
         # Avoid the interactive tag-collision prompt below too, since
         # --no-push is meant for non-interactive testing.
         if tag_exists(tag):
+            # Compare trees, not commit IDs: amending a commit to add a
+            # number gives the rebuilt commit a new ID on every run, even
+            # when the spec is unchanged.
+            tag_tree = run(
+                'git', 'rev-parse', '--verify', '--quiet', f'{tag}^{{tree}}',
+                echo_stdout=False, check=False,
+            )
+            head_tree = run(
+                'git', 'rev-parse', 'HEAD^{tree}', echo_stdout=False,
+            )
+            if tag_tree.returncode != 0 or \
+                    tag_tree.stdout.strip() != head_tree.stdout.strip():
+                click.secho(
+                    f"Tag ({tag}) already exists but does not match the "
+                    "rebuilt branch; refusing to continue. Use a different "
+                    "--tag, or delete the old tag.",
+                    fg='red',
+                )
+                exit(1)
             click.secho(
-                f"Tag ({tag}) already exists; --no-push given, skipping tag creation.",
+                f"Tag ({tag}) already exists and matches the rebuilt branch; "
+                "--no-push given, skipping tag creation.",
                 fg='yellow',
             )
         else:
