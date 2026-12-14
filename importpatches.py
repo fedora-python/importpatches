@@ -149,7 +149,16 @@ def determine_patch_number_and_filename(commit_id, summary, message, mode):
             )
     elif mode == Mode.NUMBERLESS:
         number = None
-        path = Path(slugify(summary) + '.patch')
+        slug = slugify(summary)
+        if not slug:
+            # e.g. a summary with no ASCII letters, digits or underscores
+            # would otherwise yield a hidden '.patch' file
+            exit(
+                f'Cannot derive patch filename from {commit_id[:9]}: '
+                f'{summary!r} contains no ASCII letters or digits; '
+                'reword the commit summary.'
+            )
+        path = Path(slug + '.patch')
     else:
         exit(
             f'Cannot derive patch filename from {commit_id[:9]}: {summary}'

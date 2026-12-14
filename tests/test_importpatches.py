@@ -97,6 +97,16 @@ def test_numberless_filename_shaped_summary_does_not_crash(monkeypatch):
     assert path == Path('fix-thing-patch.patch')
 
 
+@pytest.mark.parametrize('summary', ['Χάρης', '!!!', '---'])
+def test_numberless_empty_slug_errors(summary):
+    with pytest.raises(SystemExit) as excinfo:
+        ip.determine_patch_number_and_filename(
+            'deadbeef', summary, summary, ip.Mode.NUMBERLESS,
+        )
+    assert 'deadbeef'[:9] in str(excinfo.value)
+    assert summary in str(excinfo.value)
+
+
 def test_numberless_never_calls_glob(monkeypatch):
     def boom(*a, **k):
         raise AssertionError('glob must not be called in numberless mode')
