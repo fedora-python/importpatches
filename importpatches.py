@@ -315,10 +315,17 @@ def run(*args, echo_stdout=True, **kwargs):
         "or comment) for compatibility with RPM on RHEL 8, which doesn't " +
         "support bare 'Patch:' tags. No effect in numbered mode."
 )
+@click.option(
+    '--mode', 'mode_option', default='auto', show_default=True,
+    type=click.Choice(['auto', 'numbered', 'numberless']),
+    help="Numbering mode. 'auto' detects it from the commit summaries; " +
+        "the other values override the detection (e.g. to resolve a " +
+        "history that is reported as mixing both conventions)."
+)
 @click.argument(
     'spec', default=None, required=False, type=Path,
 )
-def main(spec, repo, base, head, python_version, rhel8_compat):
+def main(spec, repo, base, head, python_version, rhel8_compat, mode_option):
     """Update Fedora Python dist-git spec & patches from a Git repository
 
     Meant to be run in a local clone of Fedora's pythonX.Y dist-git.
@@ -356,6 +363,7 @@ def main(spec, repo, base, head, python_version, rhel8_compat):
     the spec declares bare ``Patch:`` (or, with --rhel8-compat, sequential
     ``Patch1:``, ``Patch2:``, ... with no semantic meaning). Commits must
     not mix numbered and numberless conventions.
+    Use --mode=numbered or --mode=numberless to override the detection.
 
     Note that patch files are read and written from the current directory,
     regardless of the --repo option.
@@ -483,11 +491,18 @@ def main(spec, repo, base, head, python_version, rhel8_compat):
             ).stdout.strip()
             for commit_id in log
         }
-        try:
-            mode = detect_import_mode(messages, log)
-        except ModeDetectionError as e:
-            exit(str(e))
-        click.secho(f'Detected mode: {mode.value}', fg='yellow')
+        if mode_option == 'auto':
+            try:
+                mode = detect_import_mode(messages, log)
+            except ModeDetectionError as e:
+                exit(
+                    str(e) + '\n'
+                    'Use --mode=numbered or --mode=numberless to override.'
+                )
+            click.secho(f'Detected mode: {mode.value}', fg='yellow')
+        else:
+            mode = Mode(mode_option)
+            click.secho(f'Using mode from --mode: {mode.value}', fg='yellow')
 
         patches_section = []
         rhel8_number = 0

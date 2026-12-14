@@ -80,6 +80,10 @@ generated fresh from the commit summary instead of being matched by number,
 and the spec gets bare `Patch:` lines (or `Patch1:`, `Patch2:`, ... with
 `--rhel8-compat`, which is a no-op in numbered mode).
 
+The detection can be overridden with `--mode=numbered` or
+`--mode=numberless` (the default is `--mode=auto`), e.g. to resolve a
+history that is reported as mixing both conventions.
+
 
 ### exportpatches
 
@@ -94,6 +98,10 @@ In numberless mode (auto-detected from the spec's `Patch` declarations, see
 above), no number is ever prefixed onto a commit's summary line, even if the
 spec uses the `--rhel8-compat` `Patch1:`, `Patch2:`, ... scheme (whose
 numbers may have gaps or be in any order, since they have no meaning).
+
+The detection can be overridden with `--mode=numbered` or
+`--mode=numberless` (the default is `--mode=auto`), e.g. to resolve a spec
+whose `Patch` declarations are reported as ambiguous.
 
 
 ## Git hash IDs

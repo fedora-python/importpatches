@@ -162,6 +162,13 @@ def tag_exists(tag):
     help="Custom tag, e.g. fedora-3.13.0-1"
 )
 @click.option(
+    '--mode', 'mode_option', default='auto', show_default=True,
+    type=click.Choice(['auto', 'numbered', 'numberless']),
+    help="Numbering mode. 'auto' detects it from the spec's Patch " +
+        "declarations; the other values override the detection (e.g. to " +
+        "resolve a spec that is reported as ambiguous)."
+)
+@click.option(
     '--no-push', is_flag=True, default=False,
     help="Tag the result but skip pushing to the remote, and skip the " +
         "interactive push confirmation. Useful when testing exportpatches."
@@ -169,7 +176,8 @@ def tag_exists(tag):
 @click.argument(
     'spec', default=None, required=False, type=Path,
 )
-def main(spec, repo, base, branch, python_version, release, tag, no_push):
+def main(spec, repo, base, branch, python_version, release, tag, mode_option,
+         no_push):
     """
     Update cpython Git repository with patches from dist-git spec
 
@@ -192,7 +200,8 @@ def main(spec, repo, base, branch, python_version, release, tag, no_push):
     contiguous or in any particular order (e.g. patches may have been
     removed by hand, leaving gaps). Bare and numbered declarations must
     not be mixed. In numberless mode, no number is ever added to a commit
-    message, even the RHEL 8 compatibility ones.
+    message, even the RHEL 8 compatibility ones. Use --mode=numbered or
+    --mode=numberless to override the detection.
 
     When exportpatches successfuly finishes, it is expected to run
     importpatches to import patch to the spec file in a standardized form.
@@ -319,12 +328,20 @@ def main(spec, repo, base, branch, python_version, release, tag, no_push):
             )
             exit(1)
 
-        try:
-            mode = detect_export_mode(patches)
-        except ExportModeDetectionError as e:
-            click.secho(str(e), fg='red')
-            exit(1)
-        click.secho(f'Detected mode: {mode.value}', fg='yellow')
+        if mode_option == 'auto':
+            try:
+                mode = detect_export_mode(patches)
+            except ExportModeDetectionError as e:
+                click.secho(str(e), fg='red')
+                click.secho(
+                    'Use --mode=numbered or --mode=numberless to override.',
+                    fg='red',
+                )
+                exit(1)
+            click.secho(f'Detected mode: {mode.value}', fg='yellow')
+        else:
+            mode = Mode(mode_option)
+            click.secho(f'Using mode from --mode: {mode.value}', fg='yellow')
 
         if mode == Mode.NUMBERED:
             # Bare Patch: lines are only legitimate in numberless mode.

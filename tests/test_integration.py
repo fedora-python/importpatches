@@ -261,6 +261,36 @@ def test_import_mixture_of_numbered_and_numberless_errors(distgit, upstream, env
     assert not list(distgit.glob('*.patch'))
 
 
+def test_import_mode_numberless_overrides_mixed_detection(distgit, upstream, env):
+    add_commits(upstream, env, FEDORA_BRANCH, [
+        '00001: A numbered patch',
+        'A numberless patch',
+    ])
+
+    auto = run_importpatches(distgit, upstream, env)
+    assert auto.returncode != 0
+    assert '--mode' in (auto.stdout + auto.stderr)
+
+    result = run_importpatches(distgit, upstream, env, '--mode=numberless')
+
+    assert result.returncode == 0, result.stderr
+    spec = (distgit / SPEC_FILENAME).read_text()
+    assert 'Patch: 00001-a-numbered-patch.patch' in spec
+    assert 'Patch: a-numberless-patch.patch' in spec
+    assert 'Patch1:' not in spec
+
+
+def test_import_mode_numbered_rejects_numberless_commit(distgit, upstream, env):
+    original_spec = (distgit / SPEC_FILENAME).read_text()
+    add_commits(upstream, env, FEDORA_BRANCH, ['A numberless patch'])
+
+    result = run_importpatches(distgit, upstream, env, '--mode=numbered')
+
+    assert result.returncode != 0
+    assert 'Cannot derive patch filename' in (result.stdout + result.stderr)
+    assert (distgit / SPEC_FILENAME).read_text() == original_spec
+
+
 def test_import_numbered_mode_regression(distgit, upstream, env):
     add_commits(upstream, env, FEDORA_BRANCH, ['00001: A numbered patch'])
 
@@ -386,6 +416,63 @@ def test_export_numberless_rhel8_compat_numbers_out_of_order(distgit, upstream, 
         'Fix a numberless bug',
         'Add a numberless feature flag',
     ]
+
+
+def test_export_mode_numberless_overrides_ambiguous_detection(
+    distgit, upstream, env,
+):
+    build_patch_files(upstream, distgit, env, [
+        ('First thing', 'first.patch'),
+        ('Second thing', 'second.patch'),
+    ])
+    write_spec(distgit, existing=(
+        'Patch: first.patch\n'
+        'Patch2: second.patch\n'
+    ))
+    commit_spec(distgit, env)
+
+    auto = run_exportpatches(distgit, upstream, env, '--tag', 'test-auto')
+    assert auto.returncode != 0
+    assert '--mode' in (auto.stdout + auto.stderr)
+
+    result = run_exportpatches(
+        distgit, upstream, env, '--mode=numberless', '--tag', 'test-forced',
+    )
+    assert result.returncode == 0, result.stderr
+    assert commit_subjects(upstream, env) == ['Second thing', 'First thing']
+
+
+def test_export_mode_numberless_overrides_numbered_filenames(
+    distgit, upstream, env,
+):
+    build_patch_files(upstream, distgit, env, [
+        ('Existing patch', '00001-existing.patch'),
+    ])
+    write_spec(distgit, existing='Patch1: 00001-existing.patch\n')
+    commit_spec(distgit, env)
+
+    result = run_exportpatches(
+        distgit, upstream, env, '--mode=numberless', '--tag', 'test-forced',
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert commit_subjects(upstream, env) == ['Existing patch']
+
+
+def test_export_mode_numbered_rejects_bare_patch(distgit, upstream, env):
+    build_patch_files(upstream, distgit, env, [
+        ('Some thing', 'some.patch'),
+    ])
+    write_spec(distgit, existing='Patch: some.patch\n')
+    commit_spec(distgit, env)
+
+    result = run_exportpatches(
+        distgit, upstream, env, '--mode=numbered', '--tag', 'test-forced',
+    )
+
+    assert result.returncode != 0
+    assert 'number is missing' in (result.stdout + result.stderr)
+    assert commit_subjects(upstream, env) == []
 
 
 def test_export_duplicate_patch_numbers_errors(distgit, upstream, env):
