@@ -127,8 +127,11 @@ def run(*args, echo_stdout=True, **kwargs):
 
 def tag_exists(tag):
     """Whether `tag` already exists in the repository (cwd)"""
-    repo_tags = run(*shlex.split(f"git tag --list {tag}"), echo_stdout=False)
-    return any(repo_tag.startswith(tag) for repo_tag in repo_tags.stdout.split('\n'))
+    result = run(
+        'git', 'rev-parse', '--verify', '--quiet', f'refs/tags/{tag}',
+        echo_stdout=False, check=False,
+    )
+    return result.returncode == 0
 
 
 @click.command(context_settings={'help_option_names': ['-h', '--help']})

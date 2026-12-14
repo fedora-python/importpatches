@@ -544,6 +544,24 @@ def test_export_no_push_existing_tag_matching_tree_is_ok(distgit, upstream, env)
     assert tag_commit_2 == tag_commit_1
 
 
+def test_export_tag_exists_is_exact_not_prefix(distgit, upstream, env):
+    build_patch_files(upstream, distgit, env, [
+        ('Add a numberless feature flag', 'add-a-numberless-feature-flag.patch'),
+    ])
+    write_spec(distgit, existing='Patch: add-a-numberless-feature-flag.patch\n')
+    commit_spec(distgit, env)
+    result1 = run_exportpatches(distgit, upstream, env, '--tag', 'test-prefix-10')
+    assert result1.returncode == 0, result1.stderr
+
+    # 'test-prefix-1' is only a prefix of the existing tag, not an existing tag
+    result2 = run_exportpatches(distgit, upstream, env, '--tag', 'test-prefix-1')
+
+    assert result2.returncode == 0, result2.stderr
+    assert 'already exists' not in result2.stdout.lower()
+    tags = git(['tag', '--list', 'test-prefix-*'], upstream, env).stdout.split()
+    assert sorted(tags) == ['test-prefix-1', 'test-prefix-10']
+
+
 def test_export_no_push_existing_tag_mismatch_errors(distgit, upstream, env):
     build_patch_files(upstream, distgit, env, [
         ('Add a numberless feature flag', 'add-a-numberless-feature-flag.patch'),
