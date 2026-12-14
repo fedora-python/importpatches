@@ -291,6 +291,18 @@ def test_import_mode_numbered_rejects_numberless_commit(distgit, upstream, env):
     assert (distgit / SPEC_FILENAME).read_text() == original_spec
 
 
+def test_import_duplicate_patch_numbers_errors(distgit, upstream, env):
+    original_spec = (distgit / SPEC_FILENAME).read_text()
+    add_commits(upstream, env, FEDORA_BRANCH, ['00251: Fix foo', '00251: Fix bar'])
+
+    result = run_importpatches(distgit, upstream, env)
+
+    assert result.returncode != 0
+    assert '00251' in (result.stdout + result.stderr)
+    assert (distgit / SPEC_FILENAME).read_text() == original_spec
+    assert not list(distgit.glob('*.patch'))
+
+
 def test_import_numbered_mode_regression(distgit, upstream, env):
     add_commits(upstream, env, FEDORA_BRANCH, ['00001: A numbered patch'])
 

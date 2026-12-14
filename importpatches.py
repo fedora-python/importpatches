@@ -507,6 +507,7 @@ def main(spec, repo, base, head, python_version, rhel8_compat, mode_option):
         patches_section = []
         rhel8_number = 0
         seen_filenames = {}
+        seen_numbers = {}
         for commit_id in reversed(log):
             result = handle_patch(
                 repo, commit_id, messages[commit_id], tempdir=tempdir,
@@ -520,6 +521,14 @@ def main(spec, repo, base, head, python_version, rhel8_compat, mode_option):
                     'summaries produce distinct filenames.'
                 )
             seen_filenames[result.filename] = commit_id
+            if result.number is not None:
+                if result.number in seen_numbers:
+                    exit(
+                        f'Patch number {result.number:05d} is used by both ' +
+                        f'{seen_numbers[result.number][:9]} and ' +
+                        f'{commit_id[:9]}; each commit needs a unique number.'
+                    )
+                seen_numbers[result.number] = commit_id
             comment = '\n'.join(
                 f'# {l}' if l else '#' for l in result.comment.splitlines()
             )
