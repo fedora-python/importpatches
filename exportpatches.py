@@ -379,16 +379,12 @@ def main(spec, repo, base, branch, python_version, release, tag, mode_option,
             )
         except subprocess.CalledProcessError:
             click.secho(
-                "git switch failed - the branch does not exist",
-                fg='red',
+                f"Branch {branch} does not exist, creating it",
+                fg='yellow',
             )
-            create_branch = input(f"Do you want to create a new branch {branch}? [y/n]")
-            if create_branch == "y":
-                proc = run(
-                    *shlex.split(f'git switch -c {branch}')
-                )
-            else:
-                exit(1)
+            proc = run(
+                *shlex.split(f'git switch -c {branch}')
+            )
         proc = run(
             *shlex.split(f"git reset --hard {base}")
         )
