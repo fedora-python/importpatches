@@ -12,7 +12,6 @@ import tempfile
 import shutil
 
 import click  # dnf install python3-click
-from rpmautospec import specfile_uses_rpmautospec, calculate_release
 
 
 REPO_KEY = 'importpatches.upstream'
@@ -444,6 +443,7 @@ def main(spec, repo, base, head, python_version, rhel8_compat, mode_option):
             click.secho(f'Assuming --base={base}', fg='yellow')
 
         if head == None:
+            from rpmautospec import specfile_uses_rpmautospec, calculate_release
             if specfile_uses_rpmautospec(spec):
                 release = calculate_release(spec, complete_release=False)
             else:

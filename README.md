@@ -34,7 +34,9 @@ numbered and numberless conventions; both scripts error out if they do.
 ## Dependencies
 
 - [click](https://pypi.org/project/click/) (`dnf install python3-click`)
-- [rpmautospec](https://docs.pagure.org/rpmautospec/) (`dnf install python3-rpmautospec`)
+- [rpmautospec](https://docs.pagure.org/rpmautospec/) (`dnf install python3-rpmautospec`),
+  only needed when none of `--release`, `--tag` (`exportpatches`) or `--head`
+  (`importpatches`) is given explicitly
 - [pytest](https://pypi.org/project/pytest/) (`dnf install python3-pytest`), only needed to run the test suite
 
 
@@ -118,6 +120,9 @@ Spec files using `%autorelease` are supported.
 When `%autorelease` is detected, the release number is calculated
 via `rpmautospec.calculate_release()` instead of parsing it from the spec
 or querying `rpm`.
+The `rpmautospec` module is imported only when the release is needed:
+pass `--release` or `--tag` to `exportpatches`, or `--head` to `importpatches`,
+and it is not required.
 
 
 ## Running tests

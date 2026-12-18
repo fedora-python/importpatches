@@ -11,7 +11,6 @@ import dataclasses
 import enum
 
 import click  # dnf install python3-click
-from rpmautospec import specfile_uses_rpmautospec, calculate_release
 
 
 REPO_KEY = 'importpatches.upstream'
@@ -287,7 +286,8 @@ def main(spec, repo, base, branch, python_version, release, tag, mode_option,
                     )
             click.secho(f'Assuming --base={base}', fg='yellow')
 
-        if release == None:
+        if release == None and tag == None:
+            from rpmautospec import specfile_uses_rpmautospec, calculate_release
             if specfile_uses_rpmautospec(spec):
                 release = calculate_release(spec, complete_release=False)
             else:
